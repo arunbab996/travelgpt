@@ -24,6 +24,7 @@ const config: Config = {
         sans:    ["var(--font-sans)", "system-ui", "sans-serif"],
         mono:    ["var(--font-mono)", "monospace"],
         display: ["var(--font-display)", "Georgia", "serif"],
+        serif:   ["var(--font-serif)", "Georgia", "serif"],
       },
       fontSize: {
         "2xs": "0.65rem",

@@ -51,6 +51,7 @@ a, button {
 @layer utilities {
   .text-balance { text-wrap: balance; }
   .font-display { font-family: var(--font-display), Georgia, serif; }
+  .font-serif { font-family: var(--font-serif), Georgia, 'Times New Roman', serif; }
   .logo { font-family: 'Recoleta', serif; font-weight: 700; letter-spacing: -0.03em; }
 
   .animate-delay-100 { animation-delay: 100ms; }

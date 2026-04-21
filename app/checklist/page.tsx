@@ -331,11 +331,14 @@ export default function ChecklistPage() {
 
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-primary font-display">Document Checklist</h1>
-          <p className="text-sm text-secondary mt-2">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center text-lg">✓</div>
+            <h1 className="text-3xl font-bold text-primary font-display">Document Checklist</h1>
+          </div>
+          <p className="text-sm text-secondary leading-relaxed">
             {nationality
               ? `Showing recommended documents for ${nationality} passport holders. Select your visa type below.`
-              : "Select your visa type. Tick off documents as you gather them."}
+              : "Select your visa type below. Tick off documents as you gather them."}
           </p>
         </div>
 
@@ -346,10 +349,10 @@ export default function ChecklistPage() {
               key={v.key}
               type="button"
               onClick={() => { setSelected(v.key); resetChecks(); }}
-              className={`flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-mono transition-all ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-mono font-medium transition-all ${
                 selected === v.key
                   ? "bg-accent border-accent text-white shadow-sm"
-                  : "border-border bg-surface text-secondary hover:border-muted"
+                  : "border-border bg-surface text-secondary hover:border-accent/40 hover:text-primary"
               }`}
             >
               <span>{v.flag}</span>
@@ -367,31 +370,36 @@ export default function ChecklistPage() {
             transition={{ duration: 0.25 }}
           >
             {/* Visa info bar */}
-            <div className="bg-surface border border-border rounded-2xl p-5 mb-6 shadow-card">
-              <div className="flex items-start justify-between gap-4">
+            <div className="bg-surface border border-border rounded-2xl p-5 mb-6 shadow-card overflow-hidden relative">
+              {/* Accent left bar */}
+              <div className="absolute left-0 inset-y-0 w-1 bg-accent rounded-l-2xl" />
+              <div className="flex items-start justify-between gap-4 pl-4">
                 <div>
-                  <p className="font-semibold text-primary text-base">{checklist.name}</p>
-                  <div className="flex flex-wrap gap-4 mt-2">
+                  <p className="font-display font-bold text-primary text-lg leading-tight mb-2">{checklist.name}</p>
+                  <div className="flex flex-wrap gap-5">
                     <Stat label="Processing" value={checklist.processingTime} />
                     <Stat label="Fee" value={checklist.fee} />
                     <Stat label="Validity" value={checklist.validity} />
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-2xl font-bold text-accent font-display">{done}/{total}</p>
-                  <p className="text-[10px] font-mono text-muted mt-0.5">docs ready</p>
+                  <p className="text-3xl font-bold text-accent font-display leading-none">{done}</p>
+                  <p className="text-[10px] font-mono text-muted mt-0.5">of {total} ready</p>
                 </div>
               </div>
 
               {/* Progress bar */}
-              <div className="mt-4 h-1.5 bg-border rounded-full overflow-hidden">
+              <div className="mt-4 h-2 bg-border rounded-full overflow-hidden ml-4">
                 <motion.div
                   className="h-full bg-accent rounded-full"
                   initial={{ width: 0 }}
                   animate={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }}
-                  transition={{ duration: 0.4 }}
+                  transition={{ duration: 0.4, ease: "easeOut" }}
                 />
               </div>
+              {done === total && total > 0 && (
+                <p className="text-[10px] font-mono text-accent ml-4 mt-1.5">✓ All documents accounted for</p>
+              )}
             </div>
 
             {/* Legend */}
@@ -404,12 +412,16 @@ export default function ChecklistPage() {
             </div>
 
             {/* Sections */}
-            <div className="space-y-6">
+            <div className="space-y-8">
               {checklist.sections.map((section, si) => (
                 <div key={si}>
-                  <p className="text-[10px] font-mono text-muted uppercase tracking-[0.18em] mb-3">
-                    {section.title}
-                  </p>
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="h-px flex-1 bg-border" />
+                    <p className="text-[10px] font-mono text-subtle uppercase tracking-[0.2em] px-2">
+                      {section.title}
+                    </p>
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
                   <div className="space-y-2">
                     {section.items.map((item, ii) => {
                       const id = `${selected}-${si}-${ii}`;
@@ -459,24 +471,30 @@ export default function ChecklistPage() {
             </div>
 
             {/* Bottom CTA */}
-            <div className="mt-10 p-6 bg-surface border border-border rounded-2xl shadow-card">
-              <p className="text-sm font-semibold text-primary mb-1">Missing a document?</p>
-              <p className="text-xs text-secondary mb-4 leading-relaxed">
-                Voyager can generate a cover letter, flight itinerary, and travel plan — all accepted as supporting documents.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Link href="/cover-letter"
-                  className="text-xs font-mono px-4 py-2 rounded-full bg-accent text-white hover:brightness-110 transition-all">
-                  Write cover letter →
-                </Link>
-                <Link href="/flight-itinerary"
-                  className="text-xs font-mono px-4 py-2 rounded-full border border-border bg-surface text-secondary hover:border-muted transition-all">
-                  Flight itinerary →
-                </Link>
-                <Link href="/travel-plan"
-                  className="text-xs font-mono px-4 py-2 rounded-full border border-border bg-surface text-secondary hover:border-muted transition-all">
-                  Travel plan →
-                </Link>
+            <div className="mt-10 p-6 bg-[#1e4d3b] rounded-2xl overflow-hidden relative">
+              <div className="absolute inset-0 opacity-5" style={{
+                backgroundImage: "radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)",
+                backgroundSize: "20px 20px",
+              }} />
+              <div className="relative">
+                <p className="text-base font-display font-bold text-white mb-1">Missing a document?</p>
+                <p className="text-xs text-white/60 mb-4 leading-relaxed">
+                  Voyager generates cover letters, flight itineraries, and travel plans — all accepted as supporting documents.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/cover-letter"
+                    className="text-xs font-mono px-4 py-2 rounded-full bg-white text-[#1e4d3b] font-semibold hover:bg-white/90 transition-all">
+                    Write cover letter →
+                  </Link>
+                  <Link href="/flight-itinerary"
+                    className="text-xs font-mono px-4 py-2 rounded-full border border-white/25 text-white/80 hover:border-white/50 hover:text-white transition-all">
+                    Flight itinerary →
+                  </Link>
+                  <Link href="/travel-plan"
+                    className="text-xs font-mono px-4 py-2 rounded-full border border-white/25 text-white/80 hover:border-white/50 hover:text-white transition-all">
+                    Travel plan →
+                  </Link>
+                </div>
               </div>
             </div>
 

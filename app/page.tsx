@@ -3,173 +3,164 @@
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useState } from "react";
+import NationalityModal from "@/components/ui/NationalityModal";
 
-const TOP_NATIONALITIES = [
-  "Nigerian","Indian","Pakistani","Ghanaian","Bangladeshi","Kenyan","South African",
-  "Filipino","Egyptian","Sri Lankan","Brazilian","Chinese","Indonesian","Iranian",
-  "Moroccan","Ethiopian","Ugandan","Tanzanian","Cameroonese","Zimbabwean",
-  "British","American","Canadian","Australian","French","German","Italian",
-  "Spanish","Dutch","Turkish","Algerian","Tunisian","Jordanian","Lebanese",
-  "Nepalese","Vietnamese","Thai","Malaysian","Colombian","Mexican",
-];
-
-/* ── Animated Globe ── */
+/* ── Animated Globe (orthographic projection, center λ₀=−10°, φ₀=20°) ── */
 function GlobeViz() {
-  const gridLines = {
-    lats: [-70, -45, -20, 0, 20, 45, 70],
-    lons: [0, 30, 60, 90, 120, 150],
+  const R = 118, cx = 140, cy = 140;
+  const φ0 = 20 * Math.PI / 180;
+  const λ0 = -10 * Math.PI / 180;
+
+  const project = (lat: number, lon: number) => {
+    const φ = lat * Math.PI / 180;
+    const λ = lon * Math.PI / 180 - λ0;
+    const vis = Math.sin(φ0) * Math.sin(φ) + Math.cos(φ0) * Math.cos(φ) * Math.cos(λ) > 0;
+    return {
+      x: cx + R * Math.cos(φ) * Math.sin(λ),
+      y: cy - R * (Math.sin(φ) * Math.cos(φ0) - Math.cos(φ) * Math.sin(φ0) * Math.cos(λ)),
+      visible: vis,
+    };
   };
 
-  // Flight arcs: [x1,y1, cpx,cpy, x2,y2, color, delay, duration]
-  const arcs: [number,number,number,number,number,number,string,number,number][] = [
-    [52, 148, 120, 52, 195, 135, "#4ade80", 0, 3.2],   // LHR → JFK
-    [210, 162, 200, 108, 130, 88,  "#4ade80", 1.1, 3.6], // DXB → NRT
-    [72, 190, 108, 230, 188, 212, "#4ade80", 2.2, 4.0], // GRU → CPT
-    [60, 142, 136, 168, 222, 178, "#a8f0c0", 0.6, 5.0], // NYC → SYD (long)
+  /* Meridian SVG paths */
+  const meridianLons = [-80, -50, -20, 10, 40, 70];
+  const meridianPaths = meridianLons.map((lon) => {
+    let d = ""; let wasVis = false;
+    for (let lat = -88; lat <= 88; lat += 3) {
+      const { x, y, visible } = project(lat, lon);
+      if (visible) {
+        d += `${!wasVis ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)} `;
+        wasVis = true;
+      } else { wasVis = false; }
+    }
+    return d;
+  });
+
+  /* Cities: geographically accurate for this view */
+  const cities: [number, number, string][] = [
+    [51.5,  -0.5, "LHR"],  // London
+    [40.7, -73.8, "JFK"],  // New York
+    [25.3,  55.4, "DXB"],  // Dubai
+    [-1.3,  36.8, "NBO"],  // Nairobi
+    [-23.4,-46.5, "GRU"],  // São Paulo
+    [-33.9, 18.4, "CPT"],  // Cape Town
   ];
+
+  /* Flight arcs */
+  const arcDefs: [number, number, number, number, string, number, number][] = [
+    [40.7,-73.8, 51.5,-0.5,  "#4ade80", 0,   3.8],  // JFK→LHR
+    [51.5,-0.5,  25.3, 55.4, "#4ade80", 1.4, 3.4],  // LHR→DXB
+    [-23.4,-46.5,-33.9,18.4, "#86efac", 0.7, 4.5],  // GRU→CPT
+    [-1.3, 36.8, 51.5,-0.5,  "#86efac", 2.6, 3.9],  // NBO→LHR
+  ];
+
+  const arcPaths = arcDefs.map(([lat1,lon1,lat2,lon2,color,delay,dur]) => {
+    const p1 = project(lat1, lon1);
+    const p2 = project(lat2, lon2);
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    const dx = mx - cx, dy = my - cy;
+    const cpx = mx - dx * 0.28;
+    const cpy = my - dy * 0.28 - 18;
+    return {
+      d: `M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q${cpx.toFixed(1)} ${cpy.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
+      color, delay, dur,
+    };
+  });
 
   return (
     <svg viewBox="0 0 280 280" className="w-full h-full" aria-hidden="true">
       <defs>
-        {/* Globe gradient — gives sphere illusion */}
-        <radialGradient id="globeGrad" cx="38%" cy="35%" r="65%">
-          <stop offset="0%"   stopColor="#1a5c3a" stopOpacity="0.55" />
-          <stop offset="60%"  stopColor="#0d2e1c" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#060f09" stopOpacity="1" />
+        <radialGradient id="gGrad" cx="33%" cy="28%" r="72%">
+          <stop offset="0%"   stopColor="#2d7a52" stopOpacity="0.65" />
+          <stop offset="42%"  stopColor="#164530" stopOpacity="0.92" />
+          <stop offset="78%"  stopColor="#0a2a1a" stopOpacity="0.97" />
+          <stop offset="100%" stopColor="#060f09" />
         </radialGradient>
-
-        {/* Clip to globe circle */}
-        <clipPath id="globeClip">
-          <circle cx="140" cy="140" r="118" />
-        </clipPath>
-
-        {/* Subtle outer glow */}
-        <filter id="outerGlow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
-          <feColorMatrix type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.85  0 0 0 0 0.5  0 0 0 0.6 0" in="blur" result="tinted"/>
-          <feMerge><feMergeNode in="tinted"/><feMergeNode in="SourceGraphic"/></feMerge>
+        <radialGradient id="atmoGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="83%" stopColor="transparent" />
+          <stop offset="100%" stopColor="#4ade80" stopOpacity="0.1" />
+        </radialGradient>
+        <clipPath id="gClip"><circle cx="140" cy="140" r="118" /></clipPath>
+        <filter id="arcGlow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
         </filter>
-
-        {/* Path glow */}
-        <filter id="pathGlow">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur"/>
-          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        <filter id="dotGlow" x="-120%" y="-120%" width="340%" height="340%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
         </filter>
       </defs>
 
-      {/* Atmosphere ring */}
-      <circle cx="140" cy="140" r="124" fill="none" stroke="#4ade80" strokeWidth="1" opacity="0.08" />
-      <circle cx="140" cy="140" r="128" fill="none" stroke="#4ade80" strokeWidth="0.5" opacity="0.04" />
+      {/* Atmosphere */}
+      <circle cx="140" cy="140" r="125" fill="url(#atmoGrad)" />
+      <circle cx="140" cy="140" r="123" fill="none" stroke="#4ade80" strokeWidth="0.9" opacity="0.08" />
+      <circle cx="140" cy="140" r="128" fill="none" stroke="#4ade80" strokeWidth="0.4" opacity="0.04" />
 
-      {/* Globe base */}
-      <circle cx="140" cy="140" r="118" fill="url(#globeGrad)" filter="url(#outerGlow)" />
+      {/* Globe sphere */}
+      <circle cx="140" cy="140" r="118" fill="url(#gGrad)" />
 
-      {/* Grid — clipped to globe */}
-      <g clipPath="url(#globeClip)" opacity="0.18">
-        {/* Latitude lines */}
-        {gridLines.lats.map((lat) => {
-          const cy = 140 - (lat / 90) * 118;
-          const ry = Math.sqrt(Math.max(0, 118 * 118 - (cy - 140) * (cy - 140)));
+      {/* Grid — clipped */}
+      <g clipPath="url(#gClip)" opacity="0.14">
+        {/* Latitude ellipses (orthographic, tilt 20°) */}
+        {[-60, -30, 0, 30, 60].map((lat) => {
+          const φ = lat * Math.PI / 180;
+          const rx = R * Math.cos(φ);
+          const ry = R * Math.cos(φ) * Math.sin(φ0);
+          const latCy = cy - R * Math.sin(φ) * Math.cos(φ0);
           return (
-            <ellipse
-              key={`lat-${lat}`}
-              cx="140" cy={cy}
-              rx={ry} ry={Math.abs(ry * 0.28)}
-              fill="none"
-              stroke="rgba(255,255,255,0.7)"
-              strokeWidth="0.6"
-            />
+            <ellipse key={lat} cx={cx} cy={latCy} rx={rx} ry={ry}
+              fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="0.55" />
           );
         })}
-
-        {/* Longitude lines */}
-        {gridLines.lons.map((lon) => {
-          const angle = (lon / 180) * Math.PI;
-          const rx = Math.abs(Math.cos(angle) * 30) + 8;
-          return (
-            <ellipse
-              key={`lon-${lon}`}
-              cx="140" cy="140"
-              rx={rx} ry="118"
-              fill="none"
-              stroke="rgba(255,255,255,0.7)"
-              strokeWidth="0.6"
-              transform={`rotate(${lon} 140 140)`}
-            />
-          );
-        })}
+        {/* Meridians */}
+        {meridianPaths.map((d, i) => d && (
+          <path key={i} d={d} fill="none" stroke="rgba(255,255,255,0.85)"
+            strokeWidth="0.55" strokeLinecap="round" />
+        ))}
       </g>
 
-      {/* City dots */}
-      {([
-        [52, 148, "LHR"], [195, 135, "JFK"], [210, 162, "DXB"],
-        [130, 88, "NRT"], [72, 190, "GRU"], [188, 212, "CPT"],
-      ] as [number, number, string][]).map(([x, y, code]) => (
-        <g key={code}>
-          <circle cx={x} cy={y} r="3.5" fill="#4ade80" opacity="0.9" />
-          <circle cx={x} cy={y} r="6" fill="none" stroke="#4ade80" strokeWidth="0.8" opacity="0.4" />
-          <text x={x + 6} y={y + 1} fill="rgba(255,255,255,0.55)" fontSize="7" fontFamily="monospace">{code}</text>
+      {/* Flight arcs */}
+      {arcPaths.map((arc, i) => (
+        <g key={i} filter="url(#arcGlow)" clipPath="url(#gClip)">
+          <path d={arc.d} fill="none" stroke={arc.color} strokeWidth="0.8" opacity="0.2" strokeLinecap="round" />
+          <path d={arc.d} fill="none" stroke={arc.color} strokeWidth="2" strokeLinecap="round"
+            strokeDasharray="26 220" strokeDashoffset="246" opacity="0.92">
+            <animate attributeName="stroke-dashoffset" from="246" to="-26"
+              dur={`${arc.dur}s`} begin={`${arc.delay}s`} repeatCount="indefinite" />
+          </path>
+          <circle r="3.2" fill={arc.color} opacity="0">
+            <animateMotion path={arc.d} dur={`${arc.dur}s`} begin={`${arc.delay}s`} repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.94;1"
+              dur={`${arc.dur}s`} begin={`${arc.delay}s`} repeatCount="indefinite" />
+          </circle>
         </g>
       ))}
 
-      {/* Animated flight arcs */}
-      {arcs.map(([x1, y1, cpx, cpy, x2, y2, color, delay, dur], i) => {
-        const pathId = `arc-${i}`;
-        const d = `M ${x1} ${y1} Q ${cpx} ${cpy} ${x2} ${y2}`;
-        // Approximate length for dasharray
-        const len = 220;
-
+      {/* City dots */}
+      {cities.map(([lat, lon, code]) => {
+        const { x, y, visible } = project(lat, lon);
+        if (!visible) return null;
+        const labelRight = x < cx;
         return (
-          <g key={i} filter="url(#pathGlow)">
-            {/* Faint static arc */}
-            <path d={d} fill="none" stroke={color} strokeWidth="0.8" opacity="0.2" strokeLinecap="round" />
-
-            {/* Animated travelling segment */}
-            <path
-              d={d}
-              fill="none"
-              stroke={color}
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeDasharray={`30 ${len}`}
-              strokeDashoffset={len + 30}
-              opacity="0.9"
-            >
-              <animate
-                attributeName="stroke-dashoffset"
-                from={len + 30}
-                to={-30}
-                dur={`${dur}s`}
-                begin={`${delay}s`}
-                repeatCount="indefinite"
-                calcMode="linear"
-              />
-            </path>
-
-            {/* Travelling dot (plane marker) */}
-            <circle r="3.5" fill={color} opacity="0">
-              <animateMotion
-                path={d}
-                dur={`${dur}s`}
-                begin={`${delay}s`}
-                repeatCount="indefinite"
-                calcMode="linear"
-              />
-              <animate
-                attributeName="opacity"
-                values="0;1;1;0"
-                keyTimes="0;0.05;0.95;1"
-                dur={`${dur}s`}
-                begin={`${delay}s`}
-                repeatCount="indefinite"
-              />
-            </circle>
+          <g key={code} filter="url(#dotGlow)">
+            <circle cx={x} cy={y} r="3.2" fill="#4ade80" opacity="0.95" />
+            <circle cx={x} cy={y} r="6.5" fill="none" stroke="#4ade80" strokeWidth="0.7" opacity="0.32" />
+            <text
+              x={labelRight ? x - 7 : x + 7}
+              y={y}
+              fill="rgba(255,255,255,0.62)"
+              fontSize="6.5"
+              fontFamily="monospace"
+              textAnchor={labelRight ? "end" : "start"}
+              dominantBaseline="middle"
+            >{code}</text>
           </g>
         );
       })}
 
-      {/* Shine highlight */}
-      <ellipse cx="112" cy="105" rx="34" ry="22" fill="white" opacity="0.04" transform="rotate(-25 112 105)" />
+      {/* Specular highlight */}
+      <ellipse cx="108" cy="100" rx="30" ry="19" fill="white" opacity="0.045" transform="rotate(-28 108 100)" />
     </svg>
   );
 }
@@ -187,6 +178,7 @@ const TOOLS = [
     accentLight: "rgba(30,77,59,0.09)",
     tag: "Most popular",
     tagDark: true,
+    needsNationality: true,
   },
   {
     href: "/flight-itinerary",
@@ -199,6 +191,7 @@ const TOOLS = [
     accentLight: "rgba(176,106,28,0.08)",
     tag: "Embassy accepted",
     tagDark: false,
+    needsNationality: true,
   },
   {
     href: "/travel-plan",
@@ -211,6 +204,7 @@ const TOOLS = [
     accentLight: "rgba(45,95,168,0.08)",
     tag: "AI-powered",
     tagDark: false,
+    needsNationality: false,
   },
   {
     href: "/checklist",
@@ -223,69 +217,70 @@ const TOOLS = [
     accentLight: "rgba(61,53,48,0.06)",
     tag: "Free",
     tagDark: false,
+    needsNationality: true,
   },
 ];
 
 export default function LandingPage() {
   const router = useRouter();
-  const [nationality, setNationality] = useState("");
-  const [natInput, setNatInput] = useState("");
-  const [showNatDrop, setShowNatDrop] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalDest, setModalDest] = useState("/cover-letter");
 
-  const filtered = natInput.length > 0
-    ? TOP_NATIONALITIES.filter(n => n.toLowerCase().startsWith(natInput.toLowerCase())).slice(0, 6)
-    : TOP_NATIONALITIES.slice(0, 6);
-
-  const selectNationality = (n: string) => {
-    setNationality(n);
-    setNatInput(n);
-    setShowNatDrop(false);
-    if (typeof window !== "undefined") sessionStorage.setItem("voyager_nationality", n);
+  const openTool = (href: string, needsNationality: boolean) => {
+    if (needsNationality) {
+      setModalDest(href);
+      setModalOpen(true);
+    } else {
+      router.push(href);
+    }
   };
 
-  const goTo = (href: string) => {
-    if (nationality && typeof window !== "undefined") sessionStorage.setItem("voyager_nationality", nationality);
+  const handleModalContinue = (nationality: string, href: string) => {
+    setModalOpen(false);
+    if (nationality && typeof window !== "undefined") {
+      sessionStorage.setItem("voyager_nationality", nationality);
+    }
     router.push(href);
   };
 
   return (
     <main className="min-h-screen" style={{ background: "#f5f0e8" }}>
 
-      {/* ══════════════════════════════════════════
-          HERO  —  dark green, full height
-      ══════════════════════════════════════════ */}
+      <NationalityModal
+        open={modalOpen}
+        destination={modalDest}
+        onClose={() => setModalOpen(false)}
+        onContinue={handleModalContinue}
+      />
+
+      {/* ── HERO ── */}
       <div
         className="relative overflow-hidden"
         style={{ background: "linear-gradient(160deg, #0a1f12 0%, #0f2a18 60%, #0d2316 100%)" }}
       >
-        {/* Subtle dot grid */}
-        <div
-          className="absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage: "radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)",
-            backgroundSize: "28px 28px",
-          }}
-        />
+        {/* Dot grid texture */}
+        <div className="absolute inset-0 opacity-[0.055]"
+          style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)", backgroundSize: "28px 28px" }} />
 
         {/* Nav */}
         <div className="relative z-10 flex items-center justify-between px-8 py-5 md:px-14">
           <span className="logo text-[1.45rem] text-white">Voyager</span>
           <nav className="hidden md:flex items-center gap-6">
-            {[["Cover Letter", "/cover-letter"], ["Flight Itinerary", "/flight-itinerary"], ["Checklist", "/checklist"]].map(([label, href]) => (
-              <button key={href} type="button" onClick={() => goTo(href)}
+            {([["Cover Letter","/cover-letter",true],["Flight Itinerary","/flight-itinerary",true],["Checklist","/checklist",true]] as [string,string,boolean][]).map(([label,href,needs]) => (
+              <button key={href} type="button" onClick={() => openTool(href, needs)}
                 className="text-[11px] font-mono text-white/50 hover:text-white/90 transition-colors tracking-wide">
                 {label}
               </button>
             ))}
           </nav>
-          <button type="button" onClick={() => goTo("/cover-letter")}
+          <button type="button" onClick={() => openTool("/cover-letter", true)}
             className="text-[11px] font-mono text-white border border-white/20 hover:border-white/50 hover:bg-white/5 px-4 py-2 rounded-full transition-all">
             Get started →
           </button>
         </div>
 
-        {/* Hero content — two columns */}
-        <div className="relative z-10 max-w-6xl mx-auto px-8 md:px-14 pt-10 pb-20 md:pb-28 flex flex-col md:flex-row items-center gap-10 md:gap-4">
+        {/* Hero — two column layout */}
+        <div className="relative z-10 max-w-6xl mx-auto px-8 md:px-14 pt-10 pb-24 md:pb-32 flex flex-col md:flex-row items-center gap-10 md:gap-4">
 
           {/* Left: copy */}
           <div className="flex-1 md:pr-8">
@@ -317,64 +312,26 @@ export default function LandingPage() {
               className="mt-6 text-[1rem] leading-relaxed max-w-md"
               style={{ color: "rgba(255,255,255,0.55)" }}
             >
-              Generate every supporting document your visa application needs in seconds. Cover letter, flight itinerary, travel plan.
+              Generate every supporting document your visa application needs in seconds — cover letter, flight itinerary, travel plan.
             </motion.p>
-
-            {/* Nationality picker */}
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25, duration: 0.4 }}
-              className="mt-7 relative max-w-xs"
-            >
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 text-xs font-mono pointer-events-none">🌍</span>
-                <input
-                  type="text"
-                  placeholder="Your passport country…"
-                  value={natInput}
-                  onChange={(e) => { setNatInput(e.target.value); setShowNatDrop(true); }}
-                  onFocus={() => setShowNatDrop(true)}
-                  onBlur={() => setTimeout(() => setShowNatDrop(false), 150)}
-                  className="w-full bg-white/8 border border-white/20 text-white placeholder:text-white/35 rounded-full pl-9 pr-4 py-2.5 text-sm font-mono focus:outline-none focus:border-[#4ade80]/50 focus:bg-white/12 transition-all"
-                />
-                {nationality && (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#4ade80] text-xs">✓</span>
-                )}
-              </div>
-              {showNatDrop && filtered.length > 0 && (
-                <div className="absolute top-full mt-1 w-full bg-[#0f2a18] border border-white/15 rounded-xl overflow-hidden z-50 shadow-xl">
-                  {filtered.map(n => (
-                    <button
-                      key={n}
-                      type="button"
-                      onMouseDown={() => selectNationality(n)}
-                      className="w-full text-left px-4 py-2.5 text-sm font-mono text-white/65 hover:bg-white/10 hover:text-white transition-colors"
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </motion.div>
 
             {/* CTAs */}
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.35, duration: 0.4 }}
-              className="mt-5 flex flex-wrap items-center gap-3"
+              transition={{ delay: 0.3, duration: 0.4 }}
+              className="mt-8 flex flex-wrap items-center gap-3"
             >
               <button
                 type="button"
-                onClick={() => goTo("/cover-letter")}
+                onClick={() => openTool("/cover-letter", true)}
                 className="font-mono font-bold text-sm bg-[#4ade80] text-[#0a1f12] px-6 py-3 rounded-full hover:brightness-105 active:scale-95 transition-all"
               >
                 Write cover letter →
               </button>
               <button
                 type="button"
-                onClick={() => goTo("/flight-itinerary")}
+                onClick={() => openTool("/flight-itinerary", true)}
                 className="font-mono text-sm text-white/70 hover:text-white border border-white/15 hover:border-white/35 px-5 py-3 rounded-full transition-all"
               >
                 Flight itinerary
@@ -401,24 +358,20 @@ export default function LandingPage() {
             </motion.div>
           </div>
 
-          {/* Right: animated globe */}
+          {/* Right: globe */}
           <motion.div
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.15, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
             className="w-72 h-72 md:w-[380px] md:h-[380px] shrink-0 relative"
           >
-            {/* Glow behind globe */}
-            <div className="absolute inset-0 rounded-full bg-[#1e4d3b] opacity-20 blur-[60px]" />
+            <div className="absolute inset-0 rounded-full bg-[#1e4d3b] opacity-18 blur-[70px]" />
             <GlobeViz />
           </motion.div>
         </div>
-
       </div>
 
-      {/* ══════════════════════════════════════════
-          TOOLS  —  cream section
-      ══════════════════════════════════════════ */}
+      {/* ── TOOLS SECTION ── */}
       <div className="max-w-3xl mx-auto px-6 pt-8 pb-20 md:px-8">
 
         <motion.p
@@ -436,7 +389,7 @@ export default function LandingPage() {
             <motion.button
               key={tool.href}
               type="button"
-              onClick={() => goTo(tool.href)}
+              onClick={() => openTool(tool.href, tool.needsNationality)}
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 + i * 0.07, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -449,42 +402,31 @@ export default function LandingPage() {
                 (e.currentTarget as HTMLElement).style.boxShadow = "0 2px 12px rgba(30,24,20,0.06)";
               }}
             >
-              {/* Accent bar */}
               <div className="h-[3px]" style={{ backgroundColor: tool.accent }} />
-
               <div className="p-5">
                 <div className="flex items-start justify-between mb-4">
-                  <div
-                    className="w-9 h-9 rounded-lg flex items-center justify-center text-base font-bold"
-                    style={{ backgroundColor: tool.accentLight, color: tool.accent }}
-                  >
+                  <div className="w-9 h-9 rounded-lg flex items-center justify-center text-base font-bold"
+                    style={{ backgroundColor: tool.accentLight, color: tool.accent }}>
                     {tool.icon}
                   </div>
-                  <span
-                    className="text-[9px] font-mono tracking-wider uppercase px-2.5 py-1 rounded-full"
-                    style={
-                      tool.tagDark
-                        ? { background: tool.accent, color: "#fff" }
-                        : { background: tool.accentLight, color: tool.accent, border: `1px solid ${tool.accent}30` }
-                    }
-                  >
+                  <span className="text-[9px] font-mono tracking-wider uppercase px-2.5 py-1 rounded-full"
+                    style={tool.tagDark
+                      ? { background: tool.accent, color: "#fff" }
+                      : { background: tool.accentLight, color: tool.accent, border: `1px solid ${tool.accent}30` }
+                    }>
                     {tool.tag}
                   </span>
                 </div>
-
                 <h2 className="font-display font-bold text-[1rem] leading-tight mb-2" style={{ color: "#1e1814" }}>
                   {tool.label}
                 </h2>
                 <p className="text-sm leading-relaxed mb-4" style={{ color: "#6b5c50" }}>
                   {tool.description}
                 </p>
-
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-mono" style={{ color: "#9e8e80" }}>{tool.meta}</span>
-                  <span
-                    className="text-[10px] font-mono font-semibold opacity-0 group-hover:opacity-100 transition-opacity"
-                    style={{ color: tool.accent }}
-                  >
+                  <span className="text-[10px] font-mono font-semibold opacity-0 group-hover:opacity-100 transition-opacity"
+                    style={{ color: tool.accent }}>
                     Open →
                   </span>
                 </div>

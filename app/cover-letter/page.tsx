@@ -377,20 +377,55 @@ export default function CoverLetterPage() {
                   className="bg-white border border-border rounded-2xl shadow-card-hover overflow-hidden"
                 >
                   {/* Doc header */}
-                  <div className="border-b border-border/50 px-8 py-5 flex items-center justify-between bg-[#faf7f1]">
+                  <div className="border-b border-border/50 px-8 py-5 flex items-center justify-between"
+                    style={{ background: "linear-gradient(to right, #1e4d3b, #2a6650)" }}>
                     <div>
-                      <p className="text-[9px] font-mono text-muted uppercase tracking-[0.2em]">Voyager Travel Documents</p>
-                      <p className="text-sm font-semibold text-primary mt-0.5">Visa Application Cover Letter</p>
+                      <p className="text-[8px] font-mono text-white/50 uppercase tracking-[0.25em] mb-0.5">Voyager Travel Documents</p>
+                      <p className="text-base font-serif font-semibold text-white">Visa Application Cover Letter</p>
                     </div>
-                    <span className="text-[10px] font-mono text-muted">
+                    <span className="text-[10px] font-mono text-white/60">
                       {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
                     </span>
                   </div>
 
+                  {/* Applicant metadata strip */}
+                  {form.fullName && (
+                    <div className="px-8 py-3 border-b border-border/40 bg-[#faf7f1] flex items-center justify-between">
+                      <div className="flex items-center gap-6">
+                        <div>
+                          <p className="text-[8px] font-mono text-muted uppercase tracking-wider">Applicant</p>
+                          <p className="text-xs font-semibold text-primary mt-0.5">{form.fullName}</p>
+                        </div>
+                        {form.nationality && (
+                          <div>
+                            <p className="text-[8px] font-mono text-muted uppercase tracking-wider">Nationality</p>
+                            <p className="text-xs font-medium text-primary mt-0.5">{form.nationality}</p>
+                          </div>
+                        )}
+                        {form.visaType && (
+                          <div>
+                            <p className="text-[8px] font-mono text-muted uppercase tracking-wider">Visa Type</p>
+                            <p className="text-xs font-medium text-primary mt-0.5">{form.visaType}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Letter body */}
                   <div className="px-8 py-8 print:px-12 print:py-10">
-                    <div className="text-[0.9rem] text-primary leading-[1.85] whitespace-pre-wrap font-sans">
+                    <div className="text-[0.88rem] text-primary leading-[1.9] whitespace-pre-wrap font-serif">
                       {letter}
+                    </div>
+                  </div>
+
+                  {/* Document footer */}
+                  <div className="px-8 py-4 border-t border-border/30 bg-[#faf7f1] flex items-center justify-between">
+                    <p className="text-[8px] font-mono text-muted">Generated via Voyager Travel Documents</p>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-1 h-1 rounded-full bg-accent opacity-60" />
+                      <div className="w-1 h-1 rounded-full bg-accent opacity-40" />
+                      <div className="w-1 h-1 rounded-full bg-accent opacity-20" />
                     </div>
                   </div>
                 </div>

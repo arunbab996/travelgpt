@@ -14,28 +14,33 @@ const AIRLINES = [
   "ANA", "Korean Air", "Other",
 ];
 
+const AIRLINE_IATA: Record<string, string> = {
+  "British Airways": "BA", "Emirates": "EK", "Air France": "AF",
+  "KLM": "KL", "Lufthansa": "LH", "Turkish Airlines": "TK",
+  "Qatar Airways": "QR", "Singapore Airlines": "SQ", "Swiss International Air Lines": "LX",
+  "United Airlines": "UA", "American Airlines": "AA", "Delta Air Lines": "DL",
+  "Air Canada": "AC", "Qantas": "QF", "Ryanair": "FR", "easyJet": "U2",
+  "Wizz Air": "W6", "Iberia": "IB", "Finnair": "AY", "SAS": "SK",
+  "Norwegian": "DY", "TAP Air Portugal": "TP", "Etihad Airways": "EY",
+  "Air India": "AI", "IndiGo": "6E", "Thai Airways": "TG",
+  "Cathay Pacific": "CX", "Japan Airlines": "JL", "ANA": "NH", "Korean Air": "KE",
+};
+
+function getLogoUrl(airline: string): string | null {
+  const iata = AIRLINE_IATA[airline];
+  return iata ? `https://images.kiwi.com/airlines/64/${iata}.png` : null;
+}
+
 function generateRef(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const date = new Date().getFullYear().toString().slice(2);
   let code = "";
   for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  return `VGR${date}-${code}`;
+  return `VGR${new Date().getFullYear().toString().slice(2)}-${code}`;
 }
 
 function generateFlightNum(airline: string): string {
-  const codes: Record<string, string> = {
-    "British Airways": "BA", "Emirates": "EK", "Air France": "AF",
-    "KLM": "KL", "Lufthansa": "LH", "Turkish Airlines": "TK",
-    "Qatar Airways": "QR", "Singapore Airlines": "SQ", "Swiss International Air Lines": "LX",
-    "United Airlines": "UA", "American Airlines": "AA", "Delta Air Lines": "DL",
-    "Air Canada": "AC", "Qantas": "QF", "Ryanair": "FR", "easyJet": "U2",
-    "Iberia": "IB", "Finnair": "AY", "TAP Air Portugal": "TP",
-    "Etihad Airways": "EY", "Air India": "AI", "Thai Airways": "TG",
-    "Cathay Pacific": "CX", "Japan Airlines": "JL", "ANA": "NH", "Korean Air": "KE",
-  };
-  const prefix = codes[airline] || "VX";
-  const num = Math.floor(Math.random() * 8000) + 1000;
-  return `${prefix}${num}`;
+  const iata = AIRLINE_IATA[airline] || "VX";
+  return `${iata}${Math.floor(Math.random() * 8000) + 1000}`;
 }
 
 interface FlightLeg {
@@ -69,19 +74,13 @@ export default function FlightItineraryPage() {
   const [bookingRef, setBookingRef] = useState("");
   const [isClient, setIsClient] = useState(false);
   const [form, setForm] = useState<FormData>({
-    passengerName: "",
-    passportNumber: "",
-    nationality: "",
-    dateOfBirth: "",
-    outbound: emptyLeg(),
-    returnFlight: emptyLeg(),
-    hasReturn: true,
+    passengerName: "", passportNumber: "", nationality: "", dateOfBirth: "",
+    outbound: emptyLeg(), returnFlight: emptyLeg(), hasReturn: true,
   });
 
   useEffect(() => {
     setBookingRef(generateRef());
     setIsClient(true);
-    // Pre-fill nationality from landing page
     const nat = sessionStorage.getItem("voyager_nationality");
     if (nat) setForm((p) => ({ ...p, nationality: nat }));
   }, []);
@@ -89,24 +88,15 @@ export default function FlightItineraryPage() {
   const update = (field: keyof FormData, value: string | boolean) =>
     setForm((p) => ({ ...p, [field]: value }));
 
-  const updateLeg = (leg: "outbound" | "returnFlight", field: keyof FlightLeg, value: string) => {
+  const updateLeg = (leg: "outbound" | "returnFlight", field: keyof FlightLeg, value: string) =>
     setForm((p) => {
       const updated = { ...p[leg], [field]: value };
-      if (field === "airline" && !p[leg].flightNumber) {
-        updated.flightNumber = generateFlightNum(value);
-      }
+      if (field === "airline" && !p[leg].flightNumber) updated.flightNumber = generateFlightNum(value);
       return { ...p, [leg]: updated };
     });
-  };
 
-  const handlePrint = () => window.print();
-
-  const isReady =
-    form.passengerName &&
-    form.outbound.origin &&
-    form.outbound.destination &&
-    form.outbound.date &&
-    form.outbound.departTime;
+  const isReady = form.passengerName && form.outbound.origin && form.outbound.destination &&
+    form.outbound.date && form.outbound.departTime;
 
   const issueDate = isClient
     ? new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
@@ -118,57 +108,48 @@ export default function FlightItineraryPage() {
 
       <div className="max-w-6xl mx-auto px-6 py-10 md:px-10 flex flex-col lg:flex-row gap-10">
 
-        {/* ── Left: Form ── */}
+        {/* ── Form ── */}
         <div className="lg:w-[44%] shrink-0 space-y-8">
           <div>
             <h1 className="text-3xl font-display font-bold text-primary">Flight Itinerary</h1>
             <p className="text-sm text-secondary mt-2 leading-relaxed">
-              Fill in your travel details. A professional document will appear on the right — ready to print and submit with your visa application.
+              Fill in your travel details. A professional document appears on the right — ready to print and submit.
             </p>
           </div>
 
-          {/* Passenger details */}
           <Section title="Passenger Details">
             <Field label="Full name (as on passport)" required>
-              <input
-                type="text"
-                placeholder="e.g. SMITH, JOHN EDWARD"
+              <input type="text" placeholder="e.g. SMITH, JOHN EDWARD"
                 value={form.passengerName}
                 onChange={(e) => update("passengerName", e.target.value.toUpperCase())}
-                className={inputCls}
-              />
+                className={inputCls} />
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Passport number">
-                <input
-                  type="text"
-                  placeholder="e.g. GB1234567"
+                <input type="text" placeholder="e.g. GB1234567"
                   value={form.passportNumber}
                   onChange={(e) => update("passportNumber", e.target.value.toUpperCase())}
-                  className={inputCls}
-                />
+                  className={inputCls} />
               </Field>
               <Field label="Nationality">
-                <input
-                  type="text"
-                  placeholder="e.g. British"
+                <input type="text" placeholder="e.g. British"
                   value={form.nationality}
                   onChange={(e) => update("nationality", e.target.value)}
-                  className={inputCls}
-                />
+                  className={inputCls} />
               </Field>
             </div>
           </Section>
 
-          {/* Outbound flight */}
           <Section title="Outbound Flight ✈">
             <div className="grid grid-cols-2 gap-4">
               <Field label="From (city or airport)" required>
-                <input type="text" placeholder="e.g. London Heathrow" value={form.outbound.origin}
+                <input type="text" placeholder="e.g. London Heathrow"
+                  value={form.outbound.origin}
                   onChange={(e) => updateLeg("outbound", "origin", e.target.value)} className={inputCls} />
               </Field>
               <Field label="To (city or airport)" required>
-                <input type="text" placeholder="e.g. Paris CDG" value={form.outbound.destination}
+                <input type="text" placeholder="e.g. Paris CDG"
+                  value={form.outbound.destination}
                   onChange={(e) => updateLeg("outbound", "destination", e.target.value)} className={inputCls} />
               </Field>
             </div>
@@ -210,9 +191,7 @@ export default function FlightItineraryPage() {
                       form.outbound.class === c
                         ? "bg-accent border-accent text-white"
                         : "border-border text-secondary hover:border-muted bg-surface"
-                    }`}>
-                    {c}
-                  </button>
+                    }`}>{c}</button>
                 ))}
               </div>
             </Field>
@@ -220,26 +199,23 @@ export default function FlightItineraryPage() {
 
           {/* Return toggle */}
           <div className="flex items-center gap-3">
-            <button
-              type="button"
+            <button type="button"
               onClick={() => update("hasReturn", !form.hasReturn)}
-              className={`w-10 h-5 rounded-full transition-colors ${form.hasReturn ? "bg-accent" : "bg-border"}`}
-            >
+              className={`w-10 h-5 rounded-full transition-colors ${form.hasReturn ? "bg-accent" : "bg-border"}`}>
               <div className={`w-4 h-4 bg-white rounded-full shadow transition-transform mx-0.5 ${form.hasReturn ? "translate-x-5" : "translate-x-0"}`} />
             </button>
             <span className="text-sm text-secondary font-mono">Include return flight</span>
           </div>
 
-          {/* Return flight */}
           {form.hasReturn && (
             <Section title="Return Flight ✈">
               <div className="grid grid-cols-2 gap-4">
-                <Field label="From (city or airport)" required>
+                <Field label="From" required>
                   <input type="text" placeholder={form.outbound.destination || "e.g. Paris CDG"}
                     value={form.returnFlight.origin}
                     onChange={(e) => updateLeg("returnFlight", "origin", e.target.value)} className={inputCls} />
                 </Field>
-                <Field label="To (city or airport)" required>
+                <Field label="To" required>
                   <input type="text" placeholder={form.outbound.origin || "e.g. London Heathrow"}
                     value={form.returnFlight.destination}
                     onChange={(e) => updateLeg("returnFlight", "destination", e.target.value)} className={inputCls} />
@@ -283,108 +259,121 @@ export default function FlightItineraryPage() {
                         form.returnFlight.class === c
                           ? "bg-accent border-accent text-white"
                           : "border-border text-secondary hover:border-muted bg-surface"
-                      }`}>
-                      {c}
-                    </button>
+                      }`}>{c}</button>
                   ))}
                 </div>
               </Field>
             </Section>
           )}
 
-          <button
-            type="button"
-            onClick={handlePrint}
-            disabled={!isReady}
-            className="w-full bg-accent text-white font-mono text-sm font-bold py-4 rounded-full hover:brightness-110 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-          >
+          <button type="button" onClick={() => window.print()} disabled={!isReady}
+            className="w-full bg-accent text-white font-mono text-sm font-bold py-4 rounded-full hover:brightness-110 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
             Print / Save as PDF
           </button>
-
           <p className="text-[10px] font-mono text-muted text-center leading-relaxed">
-            Use your browser&apos;s Print → Save as PDF. The document is formatted for A4.
+            Use your browser&apos;s Print → Save as PDF. Formatted for A4.
           </p>
         </div>
 
-        {/* ── Right: Live document preview ── */}
+        {/* ── Live Document Preview ── */}
         <div className="flex-1">
           <p className="text-[10px] font-mono text-muted uppercase tracking-wider mb-4">Live preview</p>
 
-          {/* Document */}
-          <div
-            ref={printRef}
-            id="print-document"
+          <div ref={printRef} id="print-document"
             className="bg-white border border-border rounded-2xl overflow-hidden shadow-card-hover print:shadow-none print:rounded-none print:border-none"
-          >
-            {/* Header band */}
-            <div className="bg-[#1e4d3b] px-8 py-6 flex items-center justify-between print:px-10">
-              <div>
-                <p className="text-white/60 text-[9px] font-mono tracking-[0.2em] uppercase mb-1">
-                  Voyager Travel Documents
-                </p>
-                <h2 className="text-white font-bold text-xl tracking-tight">
-                  Flight Itinerary
-                </h2>
-                <p className="text-white/70 text-[11px] font-mono mt-1">
-                  For Visa Application Purposes
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-white/60 text-[9px] font-mono uppercase tracking-wider">Booking Ref</p>
-                <p className="text-white font-mono font-bold text-base mt-0.5 tracking-wider">
-                  {bookingRef}
-                </p>
-                <p className="text-white/60 text-[9px] font-mono mt-1">Issued: {issueDate}</p>
+            style={{ fontFamily: "var(--font-serif), Georgia, serif" }}>
+
+            {/* Document header */}
+            <div className="bg-[#1e4d3b] px-8 py-7 print:px-10">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[#4ade80]/60 text-[8px] font-mono tracking-[0.25em] uppercase mb-2">
+                    Voyager Travel Documents
+                  </p>
+                  <h2 className="text-white font-serif font-bold text-2xl tracking-tight leading-none mb-1">
+                    Flight Itinerary
+                  </h2>
+                  <p className="text-white/60 text-[10px] font-mono">For Visa Application Purposes Only</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-white/50 text-[8px] font-mono uppercase tracking-widest mb-1">Booking Reference</p>
+                  <p className="text-white font-mono font-bold text-lg tracking-[0.12em]">{bookingRef}</p>
+                  <p className="text-white/50 text-[9px] font-mono mt-1.5">Issued {issueDate}</p>
+                </div>
               </div>
             </div>
 
-            <div className="p-8 space-y-6 print:p-10">
+            <div className="p-8 space-y-5 print:p-10">
 
-              {/* Passenger */}
-              <div className="border border-border/60 rounded-xl p-5 bg-[#faf7f1]">
-                <p className="text-[9px] font-mono text-muted uppercase tracking-[0.2em] mb-3">
-                  Passenger Details
-                </p>
-                <div className="grid grid-cols-2 gap-4">
-                  <Detail label="Full Name" value={form.passengerName || "Fill in name above"} large />
-                  {form.passportNumber && <Detail label="Passport No." value={form.passportNumber} />}
-                  {form.nationality && <Detail label="Nationality" value={form.nationality} />}
+              {/* Passenger card */}
+              <div className="border border-border rounded-xl overflow-hidden">
+                <div className="bg-[#f5f0e8] px-5 py-2.5 border-b border-border/60">
+                  <p className="text-[8px] font-mono text-muted uppercase tracking-[0.22em]">Passenger</p>
+                </div>
+                <div className="px-5 py-4 grid grid-cols-3 gap-4">
+                  <div className="col-span-2">
+                    <p className="text-[8px] font-mono text-muted uppercase tracking-wider mb-1">Full Name</p>
+                    <p className="text-base font-bold text-primary tracking-wide">
+                      {form.passengerName || <span className="text-muted font-normal italic text-sm">Fill in name above</span>}
+                    </p>
+                  </div>
+                  {form.nationality && (
+                    <div>
+                      <p className="text-[8px] font-mono text-muted uppercase tracking-wider mb-1">Nationality</p>
+                      <p className="text-sm font-medium text-primary">{form.nationality}</p>
+                    </div>
+                  )}
+                  {form.passportNumber && (
+                    <div>
+                      <p className="text-[8px] font-mono text-muted uppercase tracking-wider mb-1">Passport No.</p>
+                      <p className="text-sm font-medium text-primary font-mono">{form.passportNumber}</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Outbound */}
+              {/* Flight blocks */}
               {form.outbound.origin && (
-                <FlightBlock
-                  leg={form.outbound}
-                  label="Outbound Flight"
-                />
+                <FlightBlock leg={form.outbound} label="Outbound Flight" index={1} />
               )}
-
-              {/* Return */}
               {form.hasReturn && form.returnFlight.origin && (
-                <FlightBlock
-                  leg={form.returnFlight}
-                  label="Return Flight"
-                />
+                <FlightBlock leg={form.returnFlight} label="Return Flight" index={2} />
               )}
 
               {!form.outbound.origin && (
-                <div className="py-12 text-center">
-                  <p className="text-3xl mb-3">✈️</p>
-                  <p className="text-sm text-muted font-mono">
-                    Fill in the form to generate your document
-                  </p>
+                <div className="py-16 text-center">
+                  <p className="text-4xl mb-3">✈</p>
+                  <p className="text-sm text-muted font-mono">Fill in the form to generate your document</p>
+                </div>
+              )}
+
+              {/* Barcode strip */}
+              {bookingRef && (
+                <div className="border border-border/60 rounded-xl overflow-hidden">
+                  <div className="bg-[#f5f0e8] px-5 py-3 flex items-center gap-4">
+                    <svg width="160" height="28" viewBox="0 0 160 28" className="shrink-0">
+                      {Array.from({ length: 52 }, (_, i) => {
+                        const w = (i % 7 === 0 || i % 11 === 0) ? 3 : (i % 3 === 0) ? 2 : 1;
+                        const x = i * 3;
+                        return <rect key={i} x={x} y="0" width={w} height="28" fill="#1e4d3b" opacity={0.7 + (i % 4) * 0.075} />;
+                      })}
+                    </svg>
+                    <div>
+                      <p className="text-[8px] font-mono text-muted uppercase tracking-wider">Reference Code</p>
+                      <p className="text-sm font-mono font-bold text-primary tracking-widest">{bookingRef}</p>
+                    </div>
+                  </div>
                 </div>
               )}
 
               {/* Disclaimer */}
-              <div className="border-t border-border/50 pt-5 mt-4">
-                <p className="text-[9px] font-mono text-muted leading-relaxed">
-                  <span className="font-semibold text-secondary">IMPORTANT NOTICE:</span>{" "}
-                  This document is a provisional flight itinerary prepared for visa application purposes.
+              <div className="border-t border-border/40 pt-4">
+                <p className="text-[8px] font-mono text-muted leading-relaxed">
+                  <span className="font-bold text-secondary uppercase tracking-wider">Important Notice: </span>
+                  This document is a provisional flight itinerary prepared solely for visa application purposes.
                   It does not constitute a confirmed airline ticket or reservation.
                   The applicant is advised to purchase confirmed tickets only after visa approval.
-                  This document has been generated via Voyager Travel Documents.
+                  Generated via Voyager Travel Documents (voyager.app).
                 </p>
               </div>
             </div>
@@ -397,10 +386,11 @@ export default function FlightItineraryPage() {
           body * { visibility: hidden; }
           #print-document, #print-document * { visibility: visible; }
           #print-document {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%;
-            margin: 0;
+            position: fixed; top: 0; left: 0;
+            width: 100%; margin: 0;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
           }
         }
       `}</style>
@@ -430,76 +420,109 @@ function Field({ label, required, children }: { label: string; required?: boolea
   );
 }
 
-function Detail({ label, value, large }: { label: string; value: string; large?: boolean }) {
-  return (
-    <div>
-      <p className="text-[9px] font-mono text-muted uppercase tracking-wider mb-1">{label}</p>
-      <p className={`text-primary font-semibold ${large ? "text-base" : "text-sm"}`}>{value}</p>
-    </div>
-  );
+function fmt12h(t: string): string {
+  if (!t) return "";
+  const [h, m] = t.split(":");
+  const hour = parseInt(h);
+  return `${hour > 12 ? hour - 12 : hour || 12}:${m} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
-function FlightBlock({ leg, label }: { leg: FlightLeg; label: string }) {
-  const fmt = (t: string) => {
-    if (!t) return "";
-    const [h, m] = t.split(":");
-    const hour = parseInt(h);
-    return `${hour > 12 ? hour - 12 : hour || 12}:${m} ${hour >= 12 ? "PM" : "AM"}`;
-  };
+function FlightBlock({ leg, label, index }: { leg: FlightLeg; label: string; index: number }) {
+  const logoUrl = getLogoUrl(leg.airline);
+  const [logoErr, setLogoErr] = useState(false);
+  const iata = AIRLINE_IATA[leg.airline] || "";
+
+  const classStyle = {
+    Economy: { bg: "bg-[#f5f0e8]", text: "text-[#6b5c50]" },
+    Business: { bg: "bg-amber-50", text: "text-amber-700" },
+    First:    { bg: "bg-purple-50", text: "text-purple-700" },
+  }[leg.class] || { bg: "bg-[#f5f0e8]", text: "text-[#6b5c50]" };
 
   return (
-    <div className="border border-border/60 rounded-xl overflow-hidden">
-      <div className="bg-[#f5f0e8] px-5 py-2.5 flex items-center justify-between">
-        <p className="text-[9px] font-mono text-muted uppercase tracking-[0.18em]">{label}</p>
-        <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full ${
-          leg.class === "Business" ? "bg-amber-100 text-amber-700" :
-          leg.class === "First"    ? "bg-purple-100 text-purple-700" :
-          "bg-border text-subtle"
-        }`}>{leg.class}</span>
-      </div>
-      <div className="px-5 py-4">
-        {/* Route */}
-        <div className="flex items-center gap-3 mb-4">
-          <div className="flex-1">
-            <p className="text-lg font-bold text-primary leading-tight">{leg.origin || "Origin"}</p>
+    <div className="border border-border rounded-xl overflow-hidden">
+      {/* Flight header: airline identity */}
+      <div className="bg-[#f5f0e8] border-b border-border/60 px-5 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {/* Airline logo */}
+          {logoUrl && !logoErr ? (
+            <img
+              src={logoUrl}
+              alt={leg.airline}
+              width={36}
+              height={36}
+              className="object-contain rounded"
+              onError={() => setLogoErr(true)}
+            />
+          ) : (
+            <div className="w-9 h-9 rounded bg-[#1e4d3b]/10 flex items-center justify-center text-[10px] font-mono font-bold text-[#1e4d3b]">
+              {iata || leg.airline.slice(0, 2).toUpperCase()}
+            </div>
+          )}
+          <div>
+            <p className="text-sm font-semibold text-primary leading-tight">{leg.airline}</p>
+            {leg.flightNumber && (
+              <p className="text-[9px] font-mono text-muted">{leg.flightNumber}</p>
+            )}
           </div>
-          <div className="flex flex-col items-center gap-1 flex-shrink-0">
+        </div>
+        <div className="flex items-center gap-2">
+          <span className={`text-[9px] font-mono px-2.5 py-1 rounded-full ${classStyle.bg} ${classStyle.text}`}>
+            {leg.class}
+          </span>
+          <span className="text-[9px] font-mono text-muted bg-white border border-border px-2 py-1 rounded-full">
+            {label}
+          </span>
+        </div>
+      </div>
+
+      {/* Route display */}
+      <div className="px-5 pt-5 pb-4">
+        <div className="flex items-center gap-2 mb-5">
+          {/* Origin */}
+          <div className="flex-1 min-w-0">
+            <p className="text-[8px] font-mono text-muted uppercase tracking-wider mb-1">From</p>
+            <p className="text-base font-bold text-primary leading-tight font-display break-words">
+              {leg.origin || <span className="text-muted font-normal">Origin</span>}
+            </p>
+          </div>
+
+          {/* Arrow / route line */}
+          <div className="flex flex-col items-center gap-1.5 px-1 shrink-0">
             <div className="flex items-center gap-1">
               <div className="w-8 h-px bg-border" />
-              <span className="text-xs text-muted">✈</span>
-              <div className="w-8 h-px bg-border" />
+              <svg width="16" height="10" viewBox="0 0 16 10" fill="none" className="text-[#1e4d3b]">
+                <path d="M0 5h12M9 1l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+              <div className="w-4 h-px bg-border" />
             </div>
+            {leg.date && (
+              <p className="text-[7px] font-mono text-muted whitespace-nowrap">
+                {new Date(leg.date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+              </p>
+            )}
           </div>
-          <div className="flex-1 text-right">
-            <p className="text-lg font-bold text-primary leading-tight">{leg.destination || "Destination"}</p>
+
+          {/* Destination */}
+          <div className="flex-1 min-w-0 text-right">
+            <p className="text-[8px] font-mono text-muted uppercase tracking-wider mb-1">To</p>
+            <p className="text-base font-bold text-primary leading-tight font-display break-words">
+              {leg.destination || <span className="text-muted font-normal">Destination</span>}
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <p className="text-[9px] font-mono text-muted uppercase tracking-wider mb-1">Date</p>
-            <p className="text-primary font-medium text-sm">
-              {leg.date ? new Date(leg.date + "T12:00:00").toLocaleDateString("en-GB", {
-                weekday: "short", day: "numeric", month: "long", year: "numeric"
-              }) : "—"}
-            </p>
-          </div>
-          <div>
-            <p className="text-[9px] font-mono text-muted uppercase tracking-wider mb-1">Airline & Flight</p>
-            <p className="text-primary font-medium text-sm">
-              {leg.airline}{leg.flightNumber ? ` · ${leg.flightNumber}` : ""}
-            </p>
-          </div>
+        {/* Times grid */}
+        <div className="grid grid-cols-2 gap-3 border-t border-border/40 pt-4">
           {leg.departTime && (
             <div>
-              <p className="text-[9px] font-mono text-muted uppercase tracking-wider mb-1">Departure</p>
-              <p className="text-primary font-semibold">{fmt(leg.departTime)}</p>
+              <p className="text-[8px] font-mono text-muted uppercase tracking-wider mb-1">Departure</p>
+              <p className="text-lg font-bold text-primary font-mono">{fmt12h(leg.departTime)}</p>
             </div>
           )}
           {leg.arriveTime && (
-            <div>
-              <p className="text-[9px] font-mono text-muted uppercase tracking-wider mb-1">Arrival</p>
-              <p className="text-primary font-semibold">{fmt(leg.arriveTime)}</p>
+            <div className="text-right">
+              <p className="text-[8px] font-mono text-muted uppercase tracking-wider mb-1">Arrival</p>
+              <p className="text-lg font-bold text-primary font-mono">{fmt12h(leg.arriveTime)}</p>
             </div>
           )}
         </div>
