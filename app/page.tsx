@@ -36,6 +36,34 @@ function GlobeViz() {
     return d;
   });
 
+  /* Simplified continent outlines — all coords in front hemisphere */
+  const CONTINENTS: [number, number][][] = [
+    // Europe
+    [[36,-9],[43,-9],[44,-1],[51,2],[58,5],[71,25],[69,29],[62,25],
+     [55,22],[54,18],[47,14],[45,12],[42,12],[37,15],[36,12],[36,-5]],
+    // Africa
+    [[37,10],[37,-5],[15,-17],[5,-14],[-5,-8],[-20,-17],
+     [-35,18],[-26,33],[10,42],[12,44],[22,37],[27,34]],
+    // North/Central America (east portion visible from Atlantic)
+    [[70,-55],[50,-55],[47,-53],[45,-74],[42,-82],[40,-74],[36,-76],
+     [25,-80],[19,-70],[10,-62],[8,-60],[5,-57],[5,-78],[10,-85],
+     [20,-88],[22,-97],[30,-97],[37,-76],[50,-67]],
+    // South America
+    [[10,-73],[12,-62],[5,-52],[0,-50],[-5,-35],[-10,-37],
+     [-23,-43],[-34,-53],[-55,-67],[-42,-64],[-15,-39],[0,-50]],
+    // Greenland
+    [[60,-44],[72,-22],[83,-35],[84,-56],[72,-52],[62,-44]],
+    // Arabia / Middle East
+    [[30,32],[37,36],[37,50],[22,58],[15,50],[12,43],[22,37],[27,34]],
+  ];
+
+  const continentPoints = CONTINENTS.map((coords) =>
+    coords.map(([lat, lon]) => {
+      const { x, y } = project(lat, lon);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ')
+  );
+
   /* Cities: geographically accurate for this view */
   const cities: [number, number, string][] = [
     [51.5,  -0.5, "LHR"],  // London
@@ -120,6 +148,16 @@ function GlobeViz() {
         ))}
       </g>
 
+      {/* Continent fills */}
+      <g clipPath="url(#gClip)">
+        {continentPoints.map((pts, i) => (
+          <polygon key={`cont-${i}`} points={pts}
+            fill="#2a6a48" fillOpacity="0.28"
+            stroke="#4ade80" strokeWidth="0.6" strokeOpacity="0.4"
+            strokeLinejoin="round" />
+        ))}
+      </g>
+
       {/* Flight arcs */}
       {arcPaths.map((arc, i) => (
         <g key={i} filter="url(#arcGlow)" clipPath="url(#gClip)">
@@ -129,11 +167,13 @@ function GlobeViz() {
             <animate attributeName="stroke-dashoffset" from="246" to="-26"
               dur={`${arc.dur}s`} begin={`${arc.delay}s`} repeatCount="indefinite" />
           </path>
-          <circle r="3.2" fill={arc.color} opacity="0">
-            <animateMotion path={arc.d} dur={`${arc.dur}s`} begin={`${arc.delay}s`} repeatCount="indefinite" />
+          <path d="M6,0 L0,-2.5 L-3.5,-4.5 L-3,-1.5 L-5,0 L-3,1.5 L-3.5,4.5 L0,2.5 Z"
+            fill={arc.color} opacity="0">
+            <animateMotion path={arc.d} dur={`${arc.dur}s`} begin={`${arc.delay}s`}
+              repeatCount="indefinite" rotate="auto" />
             <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.94;1"
               dur={`${arc.dur}s`} begin={`${arc.delay}s`} repeatCount="indefinite" />
-          </circle>
+          </path>
         </g>
       ))}
 
@@ -255,7 +295,7 @@ export default function LandingPage() {
 
       {/* ── HERO ── */}
       <div
-        className="relative overflow-hidden"
+        className="relative overflow-hidden min-h-screen flex flex-col"
         style={{ background: "linear-gradient(160deg, #0a1f12 0%, #0f2a18 60%, #0d2316 100%)" }}
       >
         {/* Dot grid texture */}
@@ -280,7 +320,7 @@ export default function LandingPage() {
         </div>
 
         {/* Hero — two column layout */}
-        <div className="relative z-10 max-w-6xl mx-auto px-8 md:px-14 pt-10 pb-24 md:pb-32 flex flex-col md:flex-row items-center gap-10 md:gap-4">
+        <div className="relative z-10 flex-1 max-w-6xl mx-auto px-8 md:px-14 pt-10 pb-24 md:pb-32 flex flex-col md:flex-row items-center gap-10 md:gap-4">
 
           {/* Left: copy */}
           <div className="flex-1 md:pr-8">
